@@ -3,10 +3,9 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { resetDatabase } from '../helpers/database.js';
 import { createTestContext } from '../helpers/context.js';
+import { asha } from '../helpers/users.js';
 
 const { app, prisma } = createTestContext();
-
-const asha = { name: 'Asha Rao', email: 'asha@example.com', password: 'correct-horse' };
 
 describe('POST /api/auth/register', () => {
   beforeEach(() => resetDatabase(prisma));

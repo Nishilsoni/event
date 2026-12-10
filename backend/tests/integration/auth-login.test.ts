@@ -3,10 +3,10 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { TEST_JWT, createTestContext } from '../helpers/context.js';
 import { resetDatabase } from '../helpers/database.js';
+import { asha } from '../helpers/users.js';
 
 const { app, prisma, clock } = createTestContext();
 
-const asha = { name: 'Asha Rao', email: 'asha@example.com', password: 'correct-horse' };
 const login = (body?: object) => request(app).post('/api/auth/login').send(body);
 
 let ashaId: string;
