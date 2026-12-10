@@ -4,6 +4,8 @@ import { createAuthService } from './modules/auth/auth.service.js';
 import { createBcryptHasher } from './modules/auth/password.js';
 import { createTokenService } from './modules/auth/token.service.js';
 import { createUserRepository } from './modules/auth/user.repository.js';
+import { createEventRepository } from './modules/events/event.repository.js';
+import { createEventService } from './modules/events/event.service.js';
 import { type Clock, systemClock } from './shared/clock.js';
 
 export interface DependencyOptions {
@@ -28,5 +30,7 @@ export function buildDependencies({
       hasher: createBcryptHasher(bcryptRounds),
       tokens,
     }),
+    tokenService: tokens,
+    eventService: createEventService({ events: createEventRepository(prisma) }),
   };
 }

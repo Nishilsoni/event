@@ -1,0 +1,46 @@
+import type { Request, Response } from 'express';
+import type { Event, EventCategory } from '../../generated/prisma/client.js';
+import type { EventService } from './event.service.js';
+
+/** The event as the API shows it: money as a two-decimal string, times in UTC ISO 8601. */
+export function toEventResponse(event: Event) {
+  const { id, code, name, venue, category, startsAt, ticketPrice, seatsAvailable } = event;
+  return {
+    id,
+    code,
+    name,
+    venue,
+    category,
+    startsAt,
+    ticketPrice: ticketPrice.toFixed(2),
+    seatsAvailable,
+    createdAt: event.createdAt,
+    updatedAt: event.updatedAt,
+  };
+}
+
+interface CreateEventBody {
+  code: string;
+  name: string;
+  venue: string;
+  category: EventCategory;
+  startsAt: string;
+  ticketPrice: number;
+  seatsAvailable: number;
+}
+
+export function createEventController(events: EventService) {
+  return {
+    create: async (req: Request, res: Response) => {
+      const body = req.body as CreateEventBody;
+      const event = await events.create({
+        ...body,
+        startsAt: new Date(body.startsAt),
+        ticketPrice: String(body.ticketPrice),
+      });
+      res.status(201).json({ event: toEventResponse(event) });
+    },
+  };
+}
+
+export type EventController = ReturnType<typeof createEventController>;
