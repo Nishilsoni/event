@@ -51,3 +51,28 @@ export const createEventSchema = z.strictObject({
 });
 
 export type CreateEventBody = z.output<typeof createEventSchema>;
+
+const isoDateTime = () =>
+  z.iso
+    .datetime({
+      offset: true,
+      error: missingOr('an ISO 8601 date-time with a time zone, e.g. 2030-02-14T19:30:00+05:30'),
+    })
+    .transform((value) => new Date(value));
+
+/** A query-string amount in INR: digits with up to two decimals, kept as text for exact comparison. */
+const queryPrice = text().regex(/^\d{1,8}(\.\d{1,2})?$/, {
+  error: 'must be an amount from 0 to 99999999.99 with at most 2 decimal places',
+});
+
+export const searchEventsSchema = z.object({
+  name: text().trim().optional(),
+  venue: text().trim().optional(),
+  category: z.enum(EventCategory, { error: missingOr(`one of ${categories}`) }).optional(),
+  from: isoDateTime().optional(),
+  to: isoDateTime().optional(),
+  minPrice: queryPrice.optional(),
+  maxPrice: queryPrice.optional(),
+});
+
+export type SearchEventsQuery = z.output<typeof searchEventsSchema>;

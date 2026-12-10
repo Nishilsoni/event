@@ -13,20 +13,41 @@ export interface NewEvent {
   seatsAvailable: number;
 }
 
+export interface EventFilters {
+  name?: string | undefined;
+  venue?: string | undefined;
+  category?: EventCategory | undefined;
+  from?: Date | undefined;
+  to?: Date | undefined;
+  /** Decimal strings, compared exactly. */
+  minPrice?: string | undefined;
+  maxPrice?: string | undefined;
+}
+
 export interface EventRepository {
   /** Throws ConflictError CODE_TAKEN if any event, deleted or not, has this code. */
   create(event: NewEvent): Promise<Event>;
-  /** Events starting after `now` that are not deleted, soonest first, ties by code. */
-  findUpcoming(now: Date): Promise<Event[]>;
+  /**
+   * Events starting after `now` that are not deleted and match every given filter,
+   * soonest first, ties by code. Ranges are inclusive; name and venue match any part, any case.
+   */
+  findUpcoming(now: Date, filters?: EventFilters): Promise<Event[]>;
 }
 
 export function createEventRepository(prisma: PrismaClient): EventRepository {
   return {
     create: (event) => withUniqueCode(prisma.event.create({ data: event })),
 
-    findUpcoming: (now) =>
+    findUpcoming: (now, filters = {}) =>
       prisma.event.findMany({
-        where: { deletedAt: null, startsAt: { gt: now } },
+        where: {
+          deletedAt: null,
+          startsAt: { gt: now, gte: filters.from, lte: filters.to },
+          name: containsText(filters.name),
+          venue: containsText(filters.venue),
+          category: filters.category,
+          ticketPrice: { gte: filters.minPrice, lte: filters.maxPrice },
+        },
         orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
       }),
   };
@@ -42,4 +63,13 @@ async function withUniqueCode<T>(write: Promise<T>): Promise<T> {
     }
     throw error;
   }
+}
+
+/**
+ * A case-insensitive "contains" filter. Prisma passes the text to ILIKE without escaping,
+ * so % and _ would act as wildcards; escape them (and the escape character) first.
+ */
+function containsText(text: string | undefined) {
+  if (!text) return undefined;
+  return { contains: text.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const };
 }

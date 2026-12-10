@@ -1,13 +1,15 @@
 import { Router } from 'express';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
-import { validateBody } from '../../middleware/validate.js';
+import { validateBody, validateQuery } from '../../middleware/validate.js';
 import type { EventController } from './event.controller.js';
-import { createEventSchema } from './event.schema.js';
+import { createEventSchema, searchEventsSchema } from './event.schema.js';
 
 /** Mounted behind authenticate(), so every route here needs a valid token. */
 export function createEventRouter(controller: EventController): Router {
   const router = Router();
   router.get('/', controller.list);
+  // Registered before any /:id route, so 'search' is never taken for an id.
+  router.get('/search', validateQuery(searchEventsSchema), controller.search);
   router.post('/', requireAdmin, validateBody(createEventSchema), controller.create);
   return router;
 }

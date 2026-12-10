@@ -5,13 +5,29 @@ import { type ErrorDetail, ValidationError } from '../shared/errors.js';
 /** Replaces req.body with the parsed value, or rejects the request with 400 VALIDATION_ERROR. */
 export function validateBody(schema: ZodType): RequestHandler {
   return (req, _res, next) => {
-    const result = schema.safeParse(req.body);
-    if (!result.success) {
-      throw new ValidationError(toDetails(result.error));
-    }
-    req.body = result.data;
+    req.body = parse(schema, req.body);
     next();
   };
+}
+
+/** Replaces req.query with the parsed value, or rejects the request with 400 VALIDATION_ERROR. */
+export function validateQuery(schema: ZodType): RequestHandler {
+  return (req, _res, next) => {
+    // Express 5 exposes req.query through a getter, so define the parsed value over it.
+    Object.defineProperty(req, 'query', {
+      value: parse(schema, req.query),
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+    next();
+  };
+}
+
+function parse(schema: ZodType, value: unknown): unknown {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new ValidationError(toDetails(result.error));
+  return result.data;
 }
 
 function toDetails(error: ZodError): ErrorDetail[] {
