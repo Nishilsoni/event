@@ -13,6 +13,9 @@ export interface NewEvent {
   seatsAvailable: number;
 }
 
+/** The fields PUT replaces; seats are deliberately absent. */
+export type EventChanges = Omit<NewEvent, 'seatsAvailable'>;
+
 export interface EventFilters {
   name?: string | undefined;
   venue?: string | undefined;
@@ -32,6 +35,12 @@ export interface EventRepository {
    * soonest first, ties by code. Ranges are inclusive; name and venue match any part, any case.
    */
   findUpcoming(now: Date, filters?: EventFilters): Promise<Event[]>;
+  findById(id: string): Promise<Event | null>;
+  /**
+   * Applies the changes only if the event exists, is not deleted and starts after `now`,
+   * checked in the same statement as the write. Returns null when nothing matched.
+   */
+  updateUpcoming(id: string, now: Date, changes: EventChanges): Promise<Event | null>;
 }
 
 export function createEventRepository(prisma: PrismaClient): EventRepository {
@@ -50,6 +59,16 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
         },
         orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
       }),
+
+    findById: (id) => prisma.event.findUnique({ where: { id } }),
+
+    async updateUpcoming(id, now, changes) {
+      const [updated] = await prisma.event.updateManyAndReturn({
+        where: { id, deletedAt: null, startsAt: { gt: now } },
+        data: changes,
+      });
+      return updated ?? null;
+    },
   };
 }
 

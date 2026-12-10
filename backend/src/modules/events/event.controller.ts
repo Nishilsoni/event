@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import type { Event } from '../../generated/prisma/client.js';
 import type { ValidatedQueryRequest, ValidatedRequest } from '../../shared/http.js';
-import type { CreateEventBody, SearchEventsQuery } from './event.schema.js';
+import type { CreateEventBody, SearchEventsQuery, UpdateEventBody } from './event.schema.js';
 import type { EventService } from './event.service.js';
 
 /** The event as the API shows it: money as a two-decimal string, times in UTC ISO 8601. */
@@ -36,6 +36,11 @@ export function createEventController(events: EventService) {
     search: async (req: ValidatedQueryRequest<SearchEventsQuery>, res: Response) => {
       const found = await events.search(req.query);
       res.json({ events: found.map(toEventResponse) });
+    },
+
+    update: async (req: ValidatedRequest<UpdateEventBody, { id: string }>, res: Response) => {
+      const event = await events.update(req.params.id, req.body);
+      res.json({ event: toEventResponse(event) });
     },
   };
 }

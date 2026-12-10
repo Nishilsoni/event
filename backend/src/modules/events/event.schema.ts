@@ -52,6 +52,11 @@ export const createEventSchema = z.strictObject({
 
 export type CreateEventBody = z.output<typeof createEventSchema>;
 
+/** PUT replaces every editable field. Seats are not editable here: they change only by booking, cancelling or adding seats. */
+export const updateEventSchema = createEventSchema.omit({ seatsAvailable: true });
+
+export type UpdateEventBody = z.output<typeof updateEventSchema>;
+
 const isoDateTime = () =>
   z.iso
     .datetime({
