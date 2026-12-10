@@ -26,13 +26,15 @@ docker compose up -d
 
 cd backend
 cp .env.example .env   # works as is for local use; set your own JWT_SECRET and ADMIN_PASSWORD
-npm install            # also generates the Prisma client
+npm ci                 # installs exactly what the lockfile lists; also generates the Prisma client
 npm run db:deploy      # apply migrations to the development database
 npm run db:seed        # create the admin account from ADMIN_* in .env
 npm run dev            # http://localhost:4000/api/health returns {"status":"ok"}
 ```
 
 The database listens on port 5433 so it does not clash with a local PostgreSQL on 5432. Set `POSTGRES_PORT` to change it.
+
+Use `npm ci`, not `npm install`, for a fresh clone. npm 11 has a bug ([npm/cli#4828](https://github.com/npm/cli/issues/4828)) where `npm install` can rewrite the lockfile without the platform-specific binaries the test runner needs. After changing dependencies, regenerate the lockfile from scratch: delete `node_modules` and `package-lock.json`, then run `npm install`.
 
 Tests need the database running. Integration tests use `ticketing_test`, which is migrated automatically before each run and emptied before each test.
 
@@ -52,7 +54,7 @@ Run from `backend/`.
 | `npm run db:migrate` | Create and apply a migration after changing `prisma/schema.prisma` |
 | `npm run db:deploy` | Apply pending migrations |
 | `npm run db:seed` | Create or update the admin account |
-| `npm run db:generate` | Regenerate the Prisma client (also runs on `npm install`) |
+| `npm run db:generate` | Regenerate the Prisma client (also runs on `npm ci` and `npm install`) |
 
 ## Environment variables
 
