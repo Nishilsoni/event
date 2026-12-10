@@ -12,6 +12,8 @@ export interface UserRepository {
   /** Throws ConflictError EMAIL_TAKEN if the email is already registered. */
   create(user: NewUser): Promise<User>;
   findByEmail(email: string): Promise<User | null>;
+  /** Creates an ADMIN, or turns the user with this email into one with the given name and password. */
+  upsertAdmin(user: NewUser): Promise<User>;
 }
 
 export function createUserRepository(prisma: PrismaClient): UserRepository {
@@ -29,5 +31,12 @@ export function createUserRepository(prisma: PrismaClient): UserRepository {
     },
 
     findByEmail: (email) => prisma.user.findUnique({ where: { email } }),
+
+    upsertAdmin: ({ name, email, passwordHash }) =>
+      prisma.user.upsert({
+        where: { email },
+        create: { name, email, passwordHash, role: 'ADMIN' },
+        update: { name, passwordHash, role: 'ADMIN' },
+      }),
   };
 }
