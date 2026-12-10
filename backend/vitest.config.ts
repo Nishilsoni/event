@@ -29,6 +29,14 @@ export default defineConfig({
         // server.ts only reads config and calls listen(); it is exercised by running the app.
         'src/server.ts',
       ],
+      // Plan, Phase 6: at least 90% on services and 80% overall.
+      thresholds: {
+        statements: 80,
+        branches: 80,
+        functions: 80,
+        lines: 80,
+        'src/modules/**/*.service.ts': { statements: 90, branches: 90, functions: 90, lines: 90 },
+      },
     },
   },
 });

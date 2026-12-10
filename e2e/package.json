@@ -1,0 +1,15 @@
+{
+  "name": "event-ticket-booking-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test --project=e2e",
+    "screenshots": "playwright test --project=screenshots",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^24.19.5",
+    "typescript": "~6.0.3"
+  }
+}
