@@ -42,6 +42,11 @@ export function createEventController(events: EventService) {
       const event = await events.update(req.params.id, req.body);
       res.json({ event: toEventResponse(event) });
     },
+
+    remove: async (req: Request<{ id: string }>, res: Response) => {
+      await events.remove(req.params.id);
+      res.status(204).end();
+    },
   };
 }
 

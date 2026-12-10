@@ -42,6 +42,11 @@ export interface EventRepository {
    * Throws ConflictError CODE_TAKEN if another event, deleted or not, has the new code.
    */
   updateUpcoming(id: string, now: Date, changes: EventChanges): Promise<Event | null>;
+  /**
+   * Marks the event deleted at `now` if it is not deleted already, checked in the same
+   * statement as the write. Returns false when nothing matched. The row and its code stay.
+   */
+  softDelete(id: string, now: Date): Promise<boolean>;
 }
 
 export function createEventRepository(prisma: PrismaClient): EventRepository {
@@ -71,6 +76,14 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
         }),
       );
       return updated ?? null;
+    },
+
+    async softDelete(id, now) {
+      const { count } = await prisma.event.updateMany({
+        where: { id, deletedAt: null },
+        data: { deletedAt: now },
+      });
+      return count === 1;
     },
   };
 }

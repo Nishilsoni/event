@@ -12,5 +12,6 @@ export function createEventRouter(controller: EventController): Router {
   router.get('/search', validateQuery(searchEventsSchema), controller.search);
   router.post('/', requireAdmin, validateBody(createEventSchema), controller.create);
   router.put('/:id', requireAdmin, validateBody(updateEventSchema), controller.update);
+  router.delete('/:id', requireAdmin, controller.remove);
   return router;
 }

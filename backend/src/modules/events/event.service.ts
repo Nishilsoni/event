@@ -14,6 +14,8 @@ export interface EventService {
   search(filters: EventFilters): Promise<Event[]>;
   /** Replaces the editable fields of an event that has not started. */
   update(id: string, changes: EventChanges): Promise<Event>;
+  /** Soft delete: the event leaves every listing but its row, and its code, are kept. */
+  remove(id: string): Promise<void>;
 }
 
 export function createEventService(deps: { events: EventRepository; clock: Clock }): EventService {
@@ -46,6 +48,13 @@ export function createEventService(deps: { events: EventRepository; clock: Clock
       const updated = await events.updateUpcoming(id, now, changes);
       if (updated) return updated;
       throw await whyUnchanged(id, now);
+    },
+
+    async remove(id) {
+      if (!isUuid(id)) throw eventNotFound();
+      // A started event may be deleted too: its history stays, only the listing goes.
+      const deleted = await events.softDelete(id, clock.now());
+      if (!deleted) throw eventNotFound();
     },
   };
 }
