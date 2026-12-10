@@ -15,6 +15,8 @@ const envSchema = z.object({
 
 export interface Config {
   port: number;
+  databaseUrl: string;
+  jwt: { secret: string; expiresInSeconds: number };
 }
 
 /** Validates the environment once at startup and throws, listing every problem, if it is invalid. */
@@ -26,5 +28,5 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     );
     throw new Error(`Invalid environment configuration:\n${problems.join('\n')}`);
   }
-  return { port: result.data.PORT };
+  return { port: result.data.PORT, databaseUrl: '', jwt: { secret: '', expiresInSeconds: 0 } };
 }
