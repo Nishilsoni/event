@@ -36,3 +36,66 @@ describe('POST /api/auth/register', () => {
     expect(await bcrypt.compare('correct-horse', stored?.passwordHash ?? '')).toBe(true);
   });
 });
+
+describe('POST /api/auth/register validation', () => {
+  beforeEach(() => resetDatabase(prisma));
+
+  const register = (body?: object) => request(app).post('/api/auth/register').send(body);
+
+  it.each([
+    ['an invalid email', { ...asha, email: 'not-an-email' }, 'email'],
+    ['a password under 8 characters', { ...asha, password: 'seven77' }, 'password'],
+    // bcrypt ignores everything after 72 bytes; 37 "é" are 37 characters but 74 bytes.
+    ['a password over 72 bytes', { ...asha, password: 'é'.repeat(37) }, 'password'],
+    ['a blank name', { ...asha, name: '   ' }, 'name'],
+    ['a role field', { ...asha, role: 'ADMIN' }, 'role'],
+    ['an email that is not a string', { ...asha, email: 42 }, 'email'],
+    ['a password that is not a string', { ...asha, password: 12345678 }, 'password'],
+  ])('rejects %s with 400 and stores nothing', async (_label, body, field) => {
+    const response = await register(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.details).toContainEqual({ field, message: expect.any(String) });
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('names every missing field', async () => {
+    const response = await register({});
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details).toEqual(
+      expect.arrayContaining([
+        { field: 'name', message: 'is required' },
+        { field: 'email', message: 'is required' },
+        { field: 'password', message: 'is required' },
+      ]),
+    );
+  });
+
+  it('rejects a request with no JSON body', async () => {
+    const response = await register();
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details).toEqual([
+      { field: 'body', message: 'must be a JSON object' },
+    ]);
+  });
+
+  it('accepts a password of exactly 8 characters', async () => {
+    const response = await register({ ...asha, password: 'eight888' });
+
+    expect(response.status).toBe(201);
+  });
+
+  it('trims the name and trims and lower-cases the email', async () => {
+    const response = await register({
+      ...asha,
+      name: '  Asha Rao  ',
+      email: '  Asha@Example.COM ',
+    });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user).toMatchObject({ name: 'Asha Rao', email: 'asha@example.com' });
+  });
+});
