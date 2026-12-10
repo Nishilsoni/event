@@ -25,3 +25,31 @@ model User {
 
   @@map("users")
 }
+
+enum EventCategory {
+  CONCERT
+  CONFERENCE
+  SPORTS
+  THEATRE
+  OTHER
+}
+
+model Event {
+  id             String        @id @default(uuid()) @db.Uuid
+  /// Trimmed and upper-cased. Unique across all rows, including soft-deleted ones, so a deleted event's code stays reserved.
+  code           String        @unique
+  name           String
+  venue          String
+  category       EventCategory
+  startsAt       DateTime      @map("starts_at") @db.Timestamptz(3)
+  /// INR, two decimal places.
+  ticketPrice    Decimal       @map("ticket_price") @db.Decimal(10, 2)
+  seatsAvailable Int           @map("seats_available")
+  /// Set when an admin deletes the event; the row is kept for history.
+  deletedAt      DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([startsAt])
+  @@map("events")
+}
