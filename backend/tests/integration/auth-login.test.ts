@@ -62,3 +62,37 @@ describe('POST /api/auth/login', () => {
     expect(response.body.user.id).toBe(ashaId);
   });
 });
+
+describe('POST /api/auth/login with wrong credentials', () => {
+  const invalidCredentials = {
+    error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password.', details: [] },
+  };
+
+  it('rejects a wrong password with 401 and no token', async () => {
+    const response = await login({ email: asha.email, password: 'wrong-horse' });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual(invalidCredentials);
+  });
+
+  it('rejects an unknown email with the very same 401 response', async () => {
+    const response = await login({ email: 'nobody@example.com', password: asha.password });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual(invalidCredentials);
+  });
+});
+
+describe('POST /api/auth/login validation', () => {
+  it.each([
+    ['a missing email', { password: asha.password }, 'email'],
+    ['a missing password', { email: asha.email }, 'password'],
+    ['an empty password', { email: asha.email, password: '' }, 'password'],
+    ['an extra field', { email: asha.email, password: asha.password, role: 'ADMIN' }, 'role'],
+  ])('rejects %s with 400', async (_label, body, field) => {
+    const response = await login(body);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details).toContainEqual({ field, message: expect.any(String) });
+  });
+});
