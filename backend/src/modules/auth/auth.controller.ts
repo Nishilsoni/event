@@ -1,9 +1,7 @@
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
+import type { ValidatedRequest } from '../../shared/http.js';
 import type { LoginBody, RegisterBody } from './auth.schema.js';
 import type { AuthService } from './auth.service.js';
-
-/** Bodies reaching these handlers have already passed validateBody with the matching schema. */
-type ValidatedRequest<Body> = Request<Record<string, string>, unknown, Body>;
 
 export function createAuthController(auth: AuthService) {
   return {

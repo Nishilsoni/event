@@ -1,8 +1,5 @@
 import { z } from 'zod';
-
-/** A string whose error says whether it was missing or the wrong type. Never coerced. */
-const text = () =>
-  z.string({ error: (issue) => (issue.input === undefined ? 'is required' : 'must be a string') });
+import { text } from '../../shared/validation.js';
 
 const email = text()
   .trim()

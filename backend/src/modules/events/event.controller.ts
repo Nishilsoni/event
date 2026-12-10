@@ -1,5 +1,7 @@
-import type { Request, Response } from 'express';
-import type { Event, EventCategory } from '../../generated/prisma/client.js';
+import type { Response } from 'express';
+import type { Event } from '../../generated/prisma/client.js';
+import type { ValidatedRequest } from '../../shared/http.js';
+import type { CreateEventBody } from './event.schema.js';
 import type { EventService } from './event.service.js';
 
 /** The event as the API shows it: money as a two-decimal string, times in UTC ISO 8601. */
@@ -19,25 +21,10 @@ export function toEventResponse(event: Event) {
   };
 }
 
-interface CreateEventBody {
-  code: string;
-  name: string;
-  venue: string;
-  category: EventCategory;
-  startsAt: string;
-  ticketPrice: number;
-  seatsAvailable: number;
-}
-
 export function createEventController(events: EventService) {
   return {
-    create: async (req: Request, res: Response) => {
-      const body = req.body as CreateEventBody;
-      const event = await events.create({
-        ...body,
-        startsAt: new Date(body.startsAt),
-        ticketPrice: String(body.ticketPrice),
-      });
+    create: async (req: ValidatedRequest<CreateEventBody>, res: Response) => {
+      const event = await events.create(req.body);
       res.status(201).json({ event: toEventResponse(event) });
     },
   };
