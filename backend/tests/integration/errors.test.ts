@@ -1,17 +1,19 @@
 import express from 'express';
 import request from 'supertest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../src/app.js';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { errorHandler } from '../../src/middleware/errorHandler.js';
 import { AppError } from '../../src/shared/errors.js';
+import { createTestContext } from '../helpers/context.js';
 
 describe('error responses', () => {
+  const { app, prisma } = createTestContext();
+  afterAll(() => prisma.$disconnect());
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it('answers an unknown route with 404 in the standard error shape', async () => {
-    const response = await request(createApp()).get('/api/no-such-route');
+    const response = await request(app).get('/api/no-such-route');
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({
@@ -20,7 +22,7 @@ describe('error responses', () => {
   });
 
   it('rejects a malformed JSON body with 400', async () => {
-    const response = await request(createApp())
+    const response = await request(app)
       .post('/api/anything')
       .set('Content-Type', 'application/json')
       .send('{"name": ');
@@ -32,7 +34,7 @@ describe('error responses', () => {
   });
 
   it('rejects a JSON body over 100 kB with 413', async () => {
-    const response = await request(createApp())
+    const response = await request(app)
       .post('/api/anything')
       .set('Content-Type', 'application/json')
       .send(JSON.stringify({ padding: 'x'.repeat(110_000) }));

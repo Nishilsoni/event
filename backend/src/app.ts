@@ -1,7 +1,9 @@
 import express, { type Express } from 'express';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
-export function createApp(): Express {
+export type AppDependencies = Record<string, never>;
+
+export function createApp(_deps: AppDependencies): Express {
   const app = express();
   app.use(express.json({ limit: '100kb' }));
 
