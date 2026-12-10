@@ -16,8 +16,12 @@ export default defineConfig([
       },
     },
     rules: {
-      // Allow deliberately unused parameters such as Express's `_next` when marked with `_`.
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      // Allow deliberately unused parameters such as Express's `_next` when marked with `_`,
+      // and `const { omitted, ...rest } = value` to copy an object without some keys.
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
     },
   },
   {
