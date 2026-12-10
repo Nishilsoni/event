@@ -39,6 +39,7 @@ export interface EventRepository {
   /**
    * Applies the changes only if the event exists, is not deleted and starts after `now`,
    * checked in the same statement as the write. Returns null when nothing matched.
+   * Throws ConflictError CODE_TAKEN if another event, deleted or not, has the new code.
    */
   updateUpcoming(id: string, now: Date, changes: EventChanges): Promise<Event | null>;
 }
@@ -63,10 +64,12 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
     findById: (id) => prisma.event.findUnique({ where: { id } }),
 
     async updateUpcoming(id, now, changes) {
-      const [updated] = await prisma.event.updateManyAndReturn({
-        where: { id, deletedAt: null, startsAt: { gt: now } },
-        data: changes,
-      });
+      const [updated] = await withUniqueCode(
+        prisma.event.updateManyAndReturn({
+          where: { id, deletedAt: null, startsAt: { gt: now } },
+          data: changes,
+        }),
+      );
       return updated ?? null;
     },
   };
