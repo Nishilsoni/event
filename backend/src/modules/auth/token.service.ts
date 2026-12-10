@@ -9,6 +9,7 @@ export interface TokenClaims {
 
 export interface TokenService {
   sign(claims: TokenClaims): Promise<string>;
+  verify(token: string): Promise<TokenClaims>;
 }
 
 export function createTokenService(options: {
@@ -28,6 +29,10 @@ export function createTokenService(options: {
         .setIssuedAt(issuedAt)
         .setExpirationTime(issuedAt + expiresInSeconds)
         .sign(key);
+    },
+
+    verify() {
+      return Promise.reject(new Error('Not implemented'));
     },
   };
 }

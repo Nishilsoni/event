@@ -13,7 +13,7 @@ describe('AuthService.login with an unknown email', () => {
         findByEmail: vi.fn<UserRepository['findByEmail']>().mockResolvedValue(null),
       },
       hasher: { hash: vi.fn<PasswordHasher['hash']>().mockResolvedValue('$2b$04$dummy'), verify },
-      tokens: { sign: vi.fn<TokenService['sign']>() },
+      tokens: { sign: vi.fn<TokenService['sign']>(), verify: vi.fn<TokenService['verify']>() },
     });
 
     await expect(
