@@ -130,3 +130,53 @@ describe('POST /api/events validation', () => {
     });
   });
 });
+
+describe('POST /api/events business rules', () => {
+  // The test clock stands at 2030-01-15T09:00:00Z.
+  const post = (overrides: Record<string, unknown>) => createEvent(app, adminToken, overrides);
+
+  it.each([
+    ['a start time in the past', { startsAt: '2030-01-14T09:00:00Z' }, 'startsAt'],
+    ['a start time of exactly now', { startsAt: '2030-01-15T09:00:00Z' }, 'startsAt'],
+    ['a negative price', { ticketPrice: -1 }, 'ticketPrice'],
+    ['a price with three decimals', { ticketPrice: 10.555 }, 'ticketPrice'],
+    ['a price above 99,999,999.99', { ticketPrice: 100_000_000 }, 'ticketPrice'],
+    ['negative seats', { seatsAvailable: -1 }, 'seatsAvailable'],
+    ['fractional seats', { seatsAvailable: 10.5 }, 'seatsAvailable'],
+    ['more than 1,000,000 seats', { seatsAvailable: 1_000_001 }, 'seatsAvailable'],
+  ])('rejects %s with 400', async (_label, overrides, field) => {
+    const response = await post(overrides);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details).toContainEqual({ field, message: expect.any(String) });
+    expect(await prisma.event.count()).toBe(0);
+  });
+
+  it('says a past start time must be in the future', async () => {
+    const response = await post({ startsAt: '2030-01-14T09:00:00Z' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.details).toEqual([
+      { field: 'startsAt', message: 'must be in the future' },
+    ]);
+  });
+
+  it.each([
+    ['a start one second from now', { startsAt: '2030-01-15T09:00:01Z' }],
+    ['a free event', { ticketPrice: 0 }],
+    ['the largest price', { ticketPrice: 99_999_999.99 }],
+    ['a price with one decimal', { ticketPrice: 0.5 }],
+    ['no seats yet', { seatsAvailable: 0 }],
+    ['1,000,000 seats', { seatsAvailable: 1_000_000 }],
+  ])('accepts %s', async (_label, overrides) => {
+    const response = await post(overrides);
+
+    expect(response.status).toBe(201);
+  });
+
+  it('keeps the price exact', async () => {
+    const response = await post({ ticketPrice: 99_999_999.99 });
+
+    expect(response.body.event.ticketPrice).toBe('99999999.99');
+  });
+});
