@@ -5,7 +5,7 @@ import { createPrismaClient } from './shared/prisma.js';
 
 const config = loadConfig(process.env);
 const prisma = createPrismaClient(config.databaseUrl);
-const app = createApp(buildDependencies({ prisma }));
+const app = createApp(buildDependencies({ prisma, jwt: config.jwt }));
 
 app.listen(config.port, (error) => {
   if (error) throw error;
