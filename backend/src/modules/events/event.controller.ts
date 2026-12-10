@@ -1,4 +1,4 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import type { Event } from '../../generated/prisma/client.js';
 import type { ValidatedRequest } from '../../shared/http.js';
 import type { CreateEventBody } from './event.schema.js';
@@ -26,6 +26,11 @@ export function createEventController(events: EventService) {
     create: async (req: ValidatedRequest<CreateEventBody>, res: Response) => {
       const event = await events.create(req.body);
       res.status(201).json({ event: toEventResponse(event) });
+    },
+
+    list: async (_req: Request, res: Response) => {
+      const upcoming = await events.listUpcoming();
+      res.json({ events: upcoming.map(toEventResponse) });
     },
   };
 }

@@ -16,11 +16,19 @@ export interface NewEvent {
 export interface EventRepository {
   /** Throws ConflictError CODE_TAKEN if any event, deleted or not, has this code. */
   create(event: NewEvent): Promise<Event>;
+  /** Events starting after `now` that are not deleted, soonest first, ties by code. */
+  findUpcoming(now: Date): Promise<Event[]>;
 }
 
 export function createEventRepository(prisma: PrismaClient): EventRepository {
   return {
     create: (event) => withUniqueCode(prisma.event.create({ data: event })),
+
+    findUpcoming: (now) =>
+      prisma.event.findMany({
+        where: { deletedAt: null, startsAt: { gt: now } },
+        orderBy: [{ startsAt: 'asc' }, { code: 'asc' }],
+      }),
   };
 }
 

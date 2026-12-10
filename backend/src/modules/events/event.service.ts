@@ -7,6 +7,8 @@ export type EventInput = NewEvent;
 
 export interface EventService {
   create(input: EventInput): Promise<Event>;
+  /** Upcoming means starting strictly after now: an event starting now has already started. */
+  listUpcoming(): Promise<Event[]>;
 }
 
 export function createEventService(deps: { events: EventRepository; clock: Clock }): EventService {
@@ -16,6 +18,8 @@ export function createEventService(deps: { events: EventRepository; clock: Clock
       assertInFuture(input.startsAt, clock.now());
       return events.create(input);
     },
+
+    listUpcoming: () => events.findUpcoming(clock.now()),
   };
 }
 
