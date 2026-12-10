@@ -25,3 +25,10 @@ export const registerSchema = z.strictObject({
 });
 
 export type RegisterBody = z.output<typeof registerSchema>;
+
+export const loginSchema = z.strictObject({
+  email,
+  password: text().min(1, { error: 'is required' }),
+});
+
+export type LoginBody = z.output<typeof loginSchema>;

@@ -11,6 +11,7 @@ export interface NewUser {
 export interface UserRepository {
   /** Throws ConflictError EMAIL_TAKEN if the email is already registered. */
   create(user: NewUser): Promise<User>;
+  findByEmail(email: string): Promise<User | null>;
 }
 
 export function createUserRepository(prisma: PrismaClient): UserRepository {
@@ -26,5 +27,7 @@ export function createUserRepository(prisma: PrismaClient): UserRepository {
         throw error;
       }
     },
+
+    findByEmail: (email) => prisma.user.findUnique({ where: { email } }),
   };
 }
