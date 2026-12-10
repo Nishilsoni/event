@@ -123,3 +123,56 @@ describe('GET /api/events/search filters', () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe('GET /api/events/search validation', () => {
+  const expectRejected = async (query: string, detail: { field: string; message?: string }) => {
+    const response = await search(query);
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(response.body.error.details).toContainEqual({
+      field: detail.field,
+      message: detail.message ?? expect.any(String),
+    });
+  };
+
+  it('rejects a date range that ends before it starts', () =>
+    expectRejected('from=2030-03-01T00:00:00Z&to=2030-02-01T00:00:00Z', {
+      field: 'to',
+      message: 'must not be before from',
+    }));
+
+  it('rejects a price range whose maximum is below its minimum', () =>
+    expectRejected('minPrice=1000&maxPrice=999.99', {
+      field: 'maxPrice',
+      message: 'must not be less than minPrice',
+    }));
+
+  it('accepts a range whose ends are equal', async () => {
+    expect(await found('from=2030-02-20T14:00:00Z&to=2030-02-20T14:00:00Z')).toEqual(['HAMLET']);
+  });
+
+  it('rejects an unknown parameter', () =>
+    expectRejected('city=Mumbai', { field: 'city', message: 'is not allowed' }));
+
+  it('rejects a parameter given twice', () =>
+    expectRejected('name=rock&name=jazz', { field: 'name' }));
+
+  it.each([
+    ['an unknown category', 'category=PARTY', 'category'],
+    ['a date that is not a date', 'from=yesterday', 'from'],
+    ['a date without a time zone', 'to=2030-02-01T10:00:00', 'to'],
+    ['a price that is not a number', 'minPrice=cheap', 'minPrice'],
+    ['a negative price', 'minPrice=-5', 'minPrice'],
+    ['a price with three decimals', 'maxPrice=10.555', 'maxPrice'],
+  ])('rejects %s', (_label, query, field) => expectRejected(query, { field }));
+
+  it('ignores blank parameters, as a cleared search form sends them', async () => {
+    expect(await found('name=&venue=%20&category=&from=&to=&minPrice=&maxPrice=')).toEqual([
+      'ROCK',
+      'JAZZ',
+      'HAMLET',
+      'TECH',
+      'CRICKET',
+    ]);
+  });
+});
