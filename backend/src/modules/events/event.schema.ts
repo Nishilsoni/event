@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EventCategory } from '../../generated/prisma/client.js';
+import { EventCategory, Prisma } from '../../generated/prisma/client.js';
 import { missingOr, text } from '../../shared/validation.js';
 
 const label = (max: number) =>
@@ -65,14 +65,33 @@ const queryPrice = text().regex(/^\d{1,8}(\.\d{1,2})?$/, {
   error: 'must be an amount from 0 to 99999999.99 with at most 2 decimal places',
 });
 
-export const searchEventsSchema = z.object({
-  name: text().trim().optional(),
-  venue: text().trim().optional(),
-  category: z.enum(EventCategory, { error: missingOr(`one of ${categories}`) }).optional(),
-  from: isoDateTime().optional(),
-  to: isoDateTime().optional(),
-  minPrice: queryPrice.optional(),
-  maxPrice: queryPrice.optional(),
-});
+/** A blank query value, as a cleared form field sends it, counts as not given. */
+const optionalParam = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    schema.optional(),
+  );
+
+export const searchEventsSchema = z
+  .strictObject({
+    name: optionalParam(text().trim()),
+    venue: optionalParam(text().trim()),
+    category: optionalParam(z.enum(EventCategory, { error: missingOr(`one of ${categories}`) })),
+    from: optionalParam(isoDateTime()),
+    to: optionalParam(isoDateTime()),
+    minPrice: optionalParam(queryPrice),
+    maxPrice: optionalParam(queryPrice),
+  })
+  .refine(({ from, to }) => !from || !to || from.getTime() <= to.getTime(), {
+    path: ['to'],
+    error: 'must not be before from',
+  })
+  .refine(
+    ({ minPrice, maxPrice }) =>
+      minPrice === undefined ||
+      maxPrice === undefined ||
+      new Prisma.Decimal(minPrice).lte(maxPrice),
+    { path: ['maxPrice'], error: 'must not be less than minPrice' },
+  );
 
 export type SearchEventsQuery = z.output<typeof searchEventsSchema>;
