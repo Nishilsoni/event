@@ -44,7 +44,8 @@ export interface EventRepository {
   updateUpcoming(id: string, now: Date, changes: EventChanges): Promise<Event | null>;
   /**
    * Marks the event deleted at `now` if it is not deleted already, checked in the same
-   * statement as the write. Returns false when nothing matched. The row and its code stay.
+   * statement as the write. If the event has not started, its confirmed bookings are cancelled
+   * in the same transaction. Returns false when nothing matched. The row and its code stay.
    */
   softDelete(id: string, now: Date): Promise<boolean>;
   /**
@@ -84,13 +85,22 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
       return updated ?? null;
     },
 
-    async softDelete(id, now) {
-      const { count } = await prisma.event.updateMany({
-        where: { id, deletedAt: null },
-        data: { deletedAt: now },
-      });
-      return count === 1;
-    },
+    softDelete: (id, now) =>
+      prisma.$transaction(async (tx) => {
+        const [deleted] = await tx.event.updateManyAndReturn({
+          where: { id, deletedAt: null },
+          data: { deletedAt: now },
+        });
+        if (!deleted) return false;
+        // A started event's bookings are history and stay as they are.
+        if (deleted.startsAt.getTime() > now.getTime()) {
+          await tx.booking.updateMany({
+            where: { eventId: id, status: 'CONFIRMED' },
+            data: { status: 'CANCELLED', cancelledAt: now },
+          });
+        }
+        return true;
+      }),
 
     async addSeats(id, now, seats, cap) {
       const [updated] = await prisma.event.updateManyAndReturn({
