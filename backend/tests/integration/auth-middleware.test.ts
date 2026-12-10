@@ -4,10 +4,11 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { authenticate } from '../../src/middleware/authenticate.js';
 import { errorHandler } from '../../src/middleware/errorHandler.js';
+import { requireAdmin } from '../../src/middleware/requireAdmin.js';
 import { createTokenService } from '../../src/modules/auth/token.service.js';
 import { TEST_JWT, createTestContext } from '../helpers/context.js';
 import { resetDatabase } from '../helpers/database.js';
-import { registerAndLogin } from '../helpers/users.js';
+import { createAdminAndLogin, registerAndLogin } from '../helpers/users.js';
 
 const { app, prisma, clock } = createTestContext();
 const tokens = createTokenService({ ...TEST_JWT, clock });
@@ -16,6 +17,9 @@ const tokens = createTokenService({ ...TEST_JWT, clock });
 const probe = express();
 probe.get('/protected', authenticate(tokens), (req, res) => {
   res.json({ user: req.user });
+});
+probe.get('/admin-only', authenticate(tokens), requireAdmin, (_req, res) => {
+  res.json({ ok: true });
 });
 probe.use(errorHandler);
 
@@ -129,5 +133,40 @@ describe('authenticate', () => {
       message: 'Your session has expired. Please log in again.',
       details: [],
     });
+  });
+});
+
+describe('requireAdmin', () => {
+  const callAdminRoute = (token?: string) => {
+    const call = request(probe).get('/admin-only');
+    return token === undefined ? call : call.set('Authorization', `Bearer ${token}`);
+  };
+
+  it('rejects a USER with 403 FORBIDDEN', async () => {
+    const { token } = await registerAndLogin(app);
+
+    const response = await callAdminRoute(token);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toEqual({
+      code: 'FORBIDDEN',
+      message: 'Admin access required.',
+      details: [],
+    });
+  });
+
+  it('lets an ADMIN through', async () => {
+    const { token } = await createAdminAndLogin(app, prisma);
+
+    const response = await callAdminRoute(token);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ok: true });
+  });
+
+  it('still answers a request without a token with 401, not 403', async () => {
+    const response = await callAdminRoute();
+
+    expect(response.status).toBe(401);
   });
 });
