@@ -52,25 +52,36 @@ Controllers handle HTTP only, services hold the business rules, and repositories
 
 ## Run it from a fresh clone
 
-Prerequisites: Node.js 24 ([.nvmrc](.nvmrc)) and Docker.
+Prerequisites: Node.js 24 ([.nvmrc](.nvmrc)) and Docker. You need two terminals, because the API and the web app each keep running. Paste the commands without changes: zsh does not treat `#` as a comment in pasted commands, so none are included.
+
+**Terminal 1: database and API** (http://localhost:4000). Run these from the project folder:
 
 ```bash
-# 1. Database: PostgreSQL 18 on localhost:5433 with "ticketing" (app) and "ticketing_test" (tests)
 docker compose up -d
-
-# 2. API on http://localhost:4000
 cd backend
-cp .env.example .env   # works as is locally; change JWT_SECRET and ADMIN_PASSWORD for anything shared
-npm ci                 # also generates the Prisma client
-npm run db:deploy      # apply migrations
-npm run db:seed        # admin from ADMIN_* in .env, plus a demo user and 8 demo events
+cp .env.example .env
+npm ci
+npm run db:deploy
+npm run db:seed
 npm run dev
+```
 
-# 3. Web app on http://localhost:5173 (in a second terminal)
+- `docker compose up -d` starts PostgreSQL 18 on localhost:5433, with the `ticketing` and `ticketing_test` databases.
+- `.env.example` works as is locally. Change `JWT_SECRET` and `ADMIN_PASSWORD` for anything shared.
+- `npm ci` also generates the Prisma client.
+- `db:deploy` creates the tables.
+- `db:seed` creates the admin, a demo user and 8 demo events.
+- `npm run dev` keeps running. Leave this terminal open.
+
+**Terminal 2: web app** (http://localhost:5173). Open a new terminal in the project folder:
+
+```bash
 cd frontend
 npm ci
 npm run dev
 ```
+
+Next time you only need `docker compose up -d` and `npm run dev` in `backend/`, then `npm run dev` in `frontend/`.
 
 Open http://localhost:5173 and log in with a [demo login](#demo-logins). Vite forwards `/api` to the API on port 4000, so no CORS setup is needed. To point the dev server elsewhere, set `API_PROXY_TARGET`. For a separately hosted build, set `VITE_API_URL`.
 
@@ -98,7 +109,7 @@ The database must be running (`docker compose up -d`).
 
 | What | Command | Notes |
 |---|---|---|
-| Backend unit and integration | `cd backend && npm test` | Uses `ticketing_test`, migrated automatically and emptied before each test. Only one test run can use it at a time. |
+| Backend unit and integration | `cd backend && npm test` (from the project folder) | Uses `ticketing_test`, migrated automatically and emptied before each test. Only one test run can use it at a time. |
 | Backend with coverage | `cd backend && npm run test:coverage` | Fails below 80% overall or 90% for any service. |
 | Frontend | `cd frontend && npm test` | jsdom, with the API mocked by MSW. `npm run test:coverage` for coverage. |
 | End to end | `cd e2e && npm ci && npx playwright install chromium && npm test` | Starts the API and web app unless they are already running. Uses the development database, which needs migrating and seeding first. |
