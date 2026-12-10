@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { ADMIN, daysAhead, logIn, logOut } from './helpers.js';
 
-test('admin creates an event; a user registers, books and cancels', async ({ page }) => {
+test('admin creates an event; a user registers, books and cancels; admin deletes it', async ({
+  page,
+}) => {
   const run = Date.now().toString(36).toUpperCase();
   const code = `E2E-${run}`.slice(0, 20);
   const name = `Playwright Gala ${run}`;
@@ -20,7 +22,7 @@ test('admin creates an event; a user registers, books and cancels', async ({ pag
   await form.getByLabel('Ticket price (₹)').fill('250.50');
   await form.getByLabel('Seats').fill('20');
   await form.getByRole('button', { name: 'Create event' }).click();
-  await expect(page.getByRole('cell', { name: new RegExp(name) })).toBeVisible();
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toBeVisible();
   await logOut(page);
 
   // A new user registers and finds it.
@@ -60,4 +62,13 @@ test('admin creates an event; a user registers, books and cancels', async ({ pag
   await page.getByLabel('Name').fill(run);
   await page.getByRole('button', { name: 'Search' }).click();
   await expect(page.getByRole('article', { name }).getByText('20 seats left')).toBeVisible();
+  await logOut(page);
+
+  // The admin deletes the event (a soft delete), which also keeps the demo listing tidy.
+  await logIn(page, ADMIN.email, ADMIN.password);
+  await page.getByRole('link', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: `Delete ${name}` }).click();
+  await expect(page.getByText('All confirmed bookings for it will be cancelled.')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete and cancel bookings' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(name) })).toHaveCount(0);
 });

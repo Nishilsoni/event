@@ -99,11 +99,15 @@ function at1930Ist(now: Date, inDays: number): Date {
 
 /**
  * Upserts the demo user and events. Re-running resets the demo events (dates, seats, prices,
- * and restores them if deleted) so the demo always starts from the same state.
+ * and restores them if deleted) and clears the demo user's bookings, so the demo always starts
+ * from the same state.
  */
 export async function seedDemoData(prisma: PrismaClient, hasher: PasswordHasher, now = new Date()) {
   const existing = await prisma.user.findUnique({ where: { email: DEMO_USER.email } });
-  if (!existing) {
+  if (existing) {
+    // A fresh demo: the demo user starts without bookings.
+    await prisma.booking.deleteMany({ where: { userId: existing.id } });
+  } else {
     await prisma.user.create({
       data: {
         name: DEMO_USER.name,

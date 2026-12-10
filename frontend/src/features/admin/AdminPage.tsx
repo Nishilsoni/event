@@ -105,9 +105,9 @@ export function AdminPage() {
                     <br />
                     <span className="muted small">{event.venue}</span>
                   </td>
-                  <td>{formatDateTime(event.startsAt)}</td>
-                  <td>{formatInr(event.ticketPrice)}</td>
-                  <td>
+                  <td data-label="Starts">{formatDateTime(event.startsAt)}</td>
+                  <td data-label="Price">{formatInr(event.ticketPrice)}</td>
+                  <td data-label="Seats">
                     <SeatBadge seats={event.seatsAvailable} />
                   </td>
                   <td>
