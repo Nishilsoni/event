@@ -1,0 +1,89 @@
+@import 'tailwindcss';
+
+/* Phase 4: plain functional styles. The visual direction comes in Phase 5. */
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+}
+.container {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+.header-inner,
+.nav,
+.page-head,
+.dialog-actions,
+.row-actions,
+.filters-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.header-inner,
+.page-head {
+  justify-content: space-between;
+  padding: 1rem 0;
+}
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+.filters,
+.form-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  margin-bottom: 1rem;
+}
+.form-grid-full {
+  grid-column: 1 / -1;
+}
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+.input {
+  border: 1px solid #888;
+  padding: 0.4rem;
+}
+.btn {
+  border: 1px solid #333;
+  padding: 0.4rem 0.8rem;
+}
+.btn:disabled {
+  opacity: 0.5;
+}
+.event-grid {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+.ticket {
+  border: 1px solid #ccc;
+  padding: 1rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.field-error,
+.form-error {
+  color: #b00020;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.skip-link {
+  position: absolute;
+  left: -999px;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
