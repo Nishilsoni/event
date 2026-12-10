@@ -28,6 +28,8 @@ export default defineConfig({
         'src/generated/**',
         // server.ts only reads config and calls listen(); it is exercised by running the app.
         'src/server.ts',
+        // index.ts is the same wiring, exported for serverless hosting.
+        'src/index.ts',
       ],
       // Plan, Phase 6: at least 90% on services and 80% overall.
       thresholds: {
