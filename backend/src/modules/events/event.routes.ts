@@ -2,7 +2,12 @@ import { Router } from 'express';
 import { requireAdmin } from '../../middleware/requireAdmin.js';
 import { validateBody, validateQuery } from '../../middleware/validate.js';
 import type { EventController } from './event.controller.js';
-import { createEventSchema, searchEventsSchema, updateEventSchema } from './event.schema.js';
+import {
+  addSeatsSchema,
+  createEventSchema,
+  searchEventsSchema,
+  updateEventSchema,
+} from './event.schema.js';
 
 /** Mounted behind authenticate(), so every route here needs a valid token. */
 export function createEventRouter(controller: EventController): Router {
@@ -13,5 +18,6 @@ export function createEventRouter(controller: EventController): Router {
   router.post('/', requireAdmin, validateBody(createEventSchema), controller.create);
   router.put('/:id', requireAdmin, validateBody(updateEventSchema), controller.update);
   router.delete('/:id', requireAdmin, controller.remove);
+  router.post('/:id/add-seats', requireAdmin, validateBody(addSeatsSchema), controller.addSeats);
   return router;
 }

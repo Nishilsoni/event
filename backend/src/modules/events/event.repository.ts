@@ -47,6 +47,12 @@ export interface EventRepository {
    * statement as the write. Returns false when nothing matched. The row and its code stay.
    */
   softDelete(id: string, now: Date): Promise<boolean>;
+  /**
+   * Adds `seats` only if the event exists, is not deleted, starts after `now` and would end
+   * with at most `cap` seats, checked in the same statement as the increment.
+   * Returns null when nothing matched.
+   */
+  addSeats(id: string, now: Date, seats: number, cap: number): Promise<Event | null>;
 }
 
 export function createEventRepository(prisma: PrismaClient): EventRepository {
@@ -84,6 +90,19 @@ export function createEventRepository(prisma: PrismaClient): EventRepository {
         data: { deletedAt: now },
       });
       return count === 1;
+    },
+
+    async addSeats(id, now, seats, cap) {
+      const [updated] = await prisma.event.updateManyAndReturn({
+        where: {
+          id,
+          deletedAt: null,
+          startsAt: { gt: now },
+          seatsAvailable: { lte: cap - seats },
+        },
+        data: { seatsAvailable: { increment: seats } },
+      });
+      return updated ?? null;
     },
   };
 }

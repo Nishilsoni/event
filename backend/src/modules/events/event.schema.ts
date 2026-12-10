@@ -13,6 +13,14 @@ const categories = Object.values(EventCategory).join(', ');
 /** Most seats an event can have available, which keeps seat arithmetic far from integer overflow. */
 export const MAX_SEATS = 1_000_000;
 
+/** A whole number of seats from `min` to MAX_SEATS, sent as a JSON number. */
+const seatCount = (min: number, belowMin: string) =>
+  z
+    .number({ error: missingOr('a number') })
+    .int({ error: 'must be a whole number' })
+    .min(min, { error: belowMin })
+    .max(MAX_SEATS, { error: 'must be at most 1,000,000' });
+
 /**
  * INR amount sent as a JSON number. Its shortest decimal text (what JSON.stringify would write)
  * must have at most two decimals; that text is what gets stored, so no float arithmetic happens.
@@ -43,11 +51,7 @@ export const createEventSchema = z.strictObject({
     })
     .transform((value) => new Date(value)),
   ticketPrice: price,
-  seatsAvailable: z
-    .number({ error: missingOr('a whole number') })
-    .int({ error: 'must be a whole number' })
-    .min(0, { error: 'must not be negative' })
-    .max(MAX_SEATS, { error: 'must be at most 1,000,000' }),
+  seatsAvailable: seatCount(0, 'must not be negative'),
 });
 
 export type CreateEventBody = z.output<typeof createEventSchema>;
@@ -56,6 +60,10 @@ export type CreateEventBody = z.output<typeof createEventSchema>;
 export const updateEventSchema = createEventSchema.omit({ seatsAvailable: true });
 
 export type UpdateEventBody = z.output<typeof updateEventSchema>;
+
+export const addSeatsSchema = z.strictObject({ seats: seatCount(1, 'must be at least 1') });
+
+export type AddSeatsBody = z.output<typeof addSeatsSchema>;
 
 const isoDateTime = () =>
   z.iso
