@@ -1,0 +1,27 @@
+# Local PostgreSQL for development and tests: `docker compose up -d`.
+# Credentials are local-only defaults; override them with environment variables if you like.
+# Host port defaults to 5433 so it does not clash with a PostgreSQL already on 5432.
+name: event-ticket-booking
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ticketing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ticketing}
+      POSTGRES_DB: ${POSTGRES_DB:-ticketing}
+    ports:
+      - '${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      # From PostgreSQL 18 the image keeps its data under /var/lib/postgresql/<major>/docker.
+      - db-data:/var/lib/postgresql
+      # Runs once, on first start with an empty volume: creates the test database.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
