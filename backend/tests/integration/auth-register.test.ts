@@ -99,3 +99,33 @@ describe('POST /api/auth/register validation', () => {
     expect(response.body.user).toMatchObject({ name: 'Asha Rao', email: 'asha@example.com' });
   });
 });
+
+describe('POST /api/auth/register with an email already in use', () => {
+  beforeEach(() => resetDatabase(prisma));
+
+  const register = (body: object) => request(app).post('/api/auth/register').send(body);
+
+  it.each(['asha@example.com', 'ASHA@Example.com', '  Asha@EXAMPLE.COM '])(
+    'rejects %j with 409 and keeps one account',
+    async (email) => {
+      await register(asha);
+
+      const response = await register({ ...asha, name: 'Someone Else', email });
+
+      expect(response.status).toBe(409);
+      expect(response.body.error).toEqual({
+        code: 'EMAIL_TAKEN',
+        message: 'An account with this email already exists.',
+        details: [],
+      });
+      expect(await prisma.user.count()).toBe(1);
+    },
+  );
+
+  it('lets exactly one of two simultaneous registrations succeed', async () => {
+    const responses = await Promise.all([register(asha), register(asha)]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(await prisma.user.count()).toBe(1);
+  });
+});
