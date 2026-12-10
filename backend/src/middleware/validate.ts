@@ -1,18 +1,13 @@
 import type { RequestHandler } from 'express';
 import type { ZodError, ZodType } from 'zod';
-import { AppError, type ErrorDetail } from '../shared/errors.js';
+import { type ErrorDetail, ValidationError } from '../shared/errors.js';
 
 /** Replaces req.body with the parsed value, or rejects the request with 400 VALIDATION_ERROR. */
 export function validateBody(schema: ZodType): RequestHandler {
   return (req, _res, next) => {
     const result = schema.safeParse(req.body);
     if (!result.success) {
-      throw new AppError(
-        400,
-        'VALIDATION_ERROR',
-        'The request is invalid.',
-        toDetails(result.error),
-      );
+      throw new ValidationError(toDetails(result.error));
     }
     req.body = result.data;
     next();

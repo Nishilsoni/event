@@ -31,6 +31,6 @@ export function buildDependencies({
       tokens,
     }),
     tokenService: tokens,
-    eventService: createEventService({ events: createEventRepository(prisma) }),
+    eventService: createEventService({ events: createEventRepository(prisma), clock }),
   };
 }

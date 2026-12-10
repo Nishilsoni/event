@@ -10,6 +10,22 @@ const label = (max: number) =>
 
 const categories = Object.values(EventCategory).join(', ');
 
+/** Most seats an event can have available, which keeps seat arithmetic far from integer overflow. */
+export const MAX_SEATS = 1_000_000;
+
+/**
+ * INR amount sent as a JSON number. Its shortest decimal text (what JSON.stringify would write)
+ * must have at most two decimals; that text is what gets stored, so no float arithmetic happens.
+ */
+const price = z
+  .number({ error: missingOr('a number') })
+  .min(0, { error: 'must not be negative' })
+  .max(99_999_999.99, { error: 'must be at most 99999999.99' })
+  .refine((value) => /^-?\d+(\.\d{1,2})?$/.test(String(value)), {
+    error: 'must have at most 2 decimal places',
+  })
+  .transform(String);
+
 export const createEventSchema = z.strictObject({
   code: text()
     .trim()
@@ -26,9 +42,12 @@ export const createEventSchema = z.strictObject({
       error: missingOr('an ISO 8601 date-time with a time zone, e.g. 2030-02-14T19:30:00+05:30'),
     })
     .transform((value) => new Date(value)),
-  // A JSON number, kept as its exact decimal text for storage; never used in float arithmetic.
-  ticketPrice: z.number({ error: missingOr('a number') }).transform(String),
-  seatsAvailable: z.number({ error: missingOr('a whole number') }),
+  ticketPrice: price,
+  seatsAvailable: z
+    .number({ error: missingOr('a whole number') })
+    .int({ error: 'must be a whole number' })
+    .min(0, { error: 'must not be negative' })
+    .max(MAX_SEATS, { error: 'must be at most 1,000,000' }),
 });
 
 export type CreateEventBody = z.output<typeof createEventSchema>;

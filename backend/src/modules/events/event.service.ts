@@ -1,4 +1,6 @@
 import type { Event } from '../../generated/prisma/client.js';
+import type { Clock } from '../../shared/clock.js';
+import { ValidationError } from '../../shared/errors.js';
 import type { EventRepository, NewEvent } from './event.repository.js';
 
 export type EventInput = NewEvent;
@@ -7,9 +9,19 @@ export interface EventService {
   create(input: EventInput): Promise<Event>;
 }
 
-export function createEventService(deps: { events: EventRepository }): EventService {
-  const { events } = deps;
+export function createEventService(deps: { events: EventRepository; clock: Clock }): EventService {
+  const { events, clock } = deps;
   return {
-    create: (input) => events.create(input),
+    create(input) {
+      assertInFuture(input.startsAt, clock.now());
+      return events.create(input);
+    },
   };
+}
+
+/** An event starting exactly now has already started, so it is not in the future. */
+function assertInFuture(startsAt: Date, now: Date): void {
+  if (startsAt.getTime() <= now.getTime()) {
+    throw new ValidationError([{ field: 'startsAt', message: 'must be in the future' }]);
+  }
 }

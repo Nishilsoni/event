@@ -36,3 +36,10 @@ export class ForbiddenError extends AppError {
     this.name = 'ForbiddenError';
   }
 }
+
+export class ValidationError extends AppError {
+  constructor(details: ErrorDetail[]) {
+    super(400, 'VALIDATION_ERROR', 'The request is invalid.', details);
+    this.name = 'ValidationError';
+  }
+}
