@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestContext } from '../helpers/context.js';
 import { resetDatabase } from '../helpers/database.js';
-import { createEvent, eventInput } from '../helpers/events.js';
+import { createEvent, eventInput, insertEvent } from '../helpers/events.js';
 import { createAdminAndLogin, registerAndLogin } from '../helpers/users.js';
 
 const { app, prisma } = createTestContext();
@@ -178,5 +178,42 @@ describe('POST /api/events business rules', () => {
     const response = await post({ ticketPrice: 99_999_999.99 });
 
     expect(response.body.event.ticketPrice).toBe('99999999.99');
+  });
+});
+
+describe('POST /api/events with a code already in use', () => {
+  const codeTaken = {
+    code: 'CODE_TAKEN',
+    message: 'An event with this code already exists.',
+    details: [],
+  };
+
+  it.each(['ROCK1', 'rock1', '  Rock1 '])('rejects %j with 409 when ROCK1 exists', async (code) => {
+    await createEvent(app, adminToken, { code: 'ROCK1' });
+
+    const response = await createEvent(app, adminToken, { code, name: 'Another Show' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toEqual(codeTaken);
+    expect(await prisma.event.count()).toBe(1);
+  });
+
+  it('keeps the code of a deleted event reserved', async () => {
+    await insertEvent(prisma, { code: 'ROCK1', deletedAt: new Date('2030-01-10T00:00:00Z') });
+
+    const response = await createEvent(app, adminToken, { code: 'ROCK1' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toEqual(codeTaken);
+  });
+
+  it('lets exactly one of two simultaneous creates with the same code succeed', async () => {
+    const responses = await Promise.all([
+      createEvent(app, adminToken, { code: 'ROCK1' }),
+      createEvent(app, adminToken, { code: 'rock1' }),
+    ]);
+
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(await prisma.event.count()).toBe(1);
   });
 });
