@@ -1,5 +1,5 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '../../src/generated/prisma/client.js';
+import type { PrismaClient } from '../../src/generated/prisma/client.js';
+import { createPrismaClient } from '../../src/shared/prisma.js';
 
 /** Matches compose.yaml. Override with TEST_DATABASE_URL (CI does). */
 const DEFAULT_TEST_DATABASE_URL = 'postgresql://ticketing:ticketing@localhost:5433/ticketing_test';
@@ -15,7 +15,7 @@ export function testDatabaseUrl(): string {
 }
 
 export function createTestPrisma(): PrismaClient {
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: testDatabaseUrl() }) });
+  return createPrismaClient(testDatabaseUrl());
 }
 
 /** Empties every application table, so each test starts from a known state. */
