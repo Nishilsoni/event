@@ -1,0 +1,162 @@
+EVENT TICKET BOOKING SYSTEM - REQUIREMENTS
+==========================================
+
+NOTE: This is NOT the original assessment text. The original brief was not
+available in the repository, so this file was reconstructed from
+docs/PLAN.md and the decisions recorded in README.md. If the original
+assessment is available, replace this file with it; the original wins.
+
+
+1. GOAL
+-------
+Build a full-stack web application where users browse upcoming events, book
+tickets and cancel bookings, and admins manage events and seats.
+
+
+2. ROLES
+--------
+R1  There are two roles: USER and ADMIN.
+R2  Anyone can register as a USER. Registration never accepts a role.
+R3  Admin accounts are created only by a seed script, from environment
+    variables.
+R4  All event and booking endpoints require a logged-in user (JWT).
+
+
+3. AUTHENTICATION
+-----------------
+A1  Register with name, email and password.
+    - Email is unique, case-insensitive (stored trimmed and lower-cased).
+    - Password is at least 8 characters; it is stored hashed (bcrypt) and
+      never returned.
+    - Invalid email, short password or any extra field (e.g. role) is
+      rejected with 400; a duplicate email with 409.
+A2  Log in with email and password; returns a JWT.
+    - Wrong email and wrong password give the same 401 message.
+A3  Missing, malformed, tampered or expired tokens give 401.
+A4  A USER calling an admin-only endpoint gets 403.
+
+
+4. EVENTS
+---------
+Each event has: id (UUID), code (unique), name, venue, category
+(CONCERT, CONFERENCE, SPORTS, THEATRE, OTHER), start date-time, ticket price
+(INR, at most 2 decimal places), seats available, and timestamps.
+
+E1  Admin creates an event. Every field is required and validated.
+    - Code is trimmed and upper-cased and must be unique (409 if taken),
+      enforced by a database unique index.
+    - Start time must be in the future.
+    - Price must not be negative and has at most 2 decimals.
+    - Seats must be a whole number, not negative.
+E2  Any logged-in user lists upcoming events, soonest first.
+    - "Upcoming" means the start time is after now; an event starting
+      exactly now has started.
+    - Deleted events are never listed.
+E3  Any logged-in user searches upcoming events by:
+    - name and venue (partial, case-insensitive),
+    - category,
+    - date range (from / to, inclusive),
+    - price range (minPrice / maxPrice, inclusive).
+    Filters combine with AND. A reversed range gives 400.
+E4  Admin updates an event (PUT replaces all editable fields).
+    - Seats cannot be changed this way.
+    - An event that has started cannot be edited (409).
+    - Moving an event into the past is rejected (400).
+    - A duplicate code is rejected (409); keeping its own code works.
+    - Unknown id gives 404.
+E5  Admin deletes an event (204).
+    - Soft delete: the row is kept and the code stays reserved.
+    - If the event has not started, its confirmed bookings are cancelled
+      in the same transaction.
+E6  Admin adds seats to an upcoming event (200).
+    - Rejects 0, negative, fractional, string and missing values (400).
+    - A started event cannot get more seats (409).
+
+
+5. BOOKINGS
+-----------
+Each booking stores: user, event, number of tickets, unit price, total
+price, booking time, status (CONFIRMED or CANCELLED) and cancellation time.
+
+B1  A user books tickets for an upcoming event (201).
+    - Tickets must be a whole number of at least 1 (400 otherwise).
+    - More tickets than available, or a sold-out event, gives 409 and
+      changes no seats.
+    - Booking exactly the remaining seats works.
+    - A started event (including one starting exactly now) cannot be
+      booked (409); an unknown or deleted event gives 404.
+    - The price is fixed at booking time; later price changes do not
+      alter existing bookings.
+    - The same user may book the same event more than once.
+B2  A user lists their own bookings, with event details. Never anyone
+    else's.
+B3  A user cancels their own booking before the event starts.
+    - The seats are returned and the booking is marked cancelled.
+    - Cancelling someone else's booking gives 403, admins included.
+    - A second cancel, or cancelling after the event starts, gives 409.
+
+
+6. CORRECTNESS UNDER CONCURRENCY
+--------------------------------
+C1  Seats must never be oversold: 20 simultaneous requests for the last 5
+    seats give exactly 5 bookings and 0 seats left.
+C2  Two simultaneous cancels of one booking return the seats once.
+C3  Two simultaneous creates with the same code cannot both succeed.
+
+
+7. API CONVENTIONS
+------------------
+X1  Endpoints:
+      POST   /api/auth/register
+      POST   /api/auth/login
+      POST   /api/events                  (admin)
+      GET    /api/events                  (user)
+      GET    /api/events/search           (user)
+      PUT    /api/events/:id              (admin)
+      DELETE /api/events/:id              (admin)
+      POST   /api/events/:id/book         (user)
+      POST   /api/events/:id/add-seats    (admin)
+      GET    /api/bookings/me             (user)
+      POST   /api/bookings/:id/cancel     (owner)
+X2  Every error uses one shape:
+      { "error": { "code": "...", "message": "...", "details": [] } }
+X3  Money uses exact decimals, never floating-point arithmetic.
+X4  Times are stored in UTC and sent as ISO 8601 with an offset; the
+    frontend shows them in the user's local time.
+
+
+8. FRONTEND
+-----------
+F1  Pages: Register, Login, Events, My Bookings, Admin.
+F2  Protected routes for logged-in users and admin-only routes; an
+    expired token logs the user out.
+F3  Search and filters are held in the URL, with a clear-filters control.
+F4  Book dialog: quantity from 1 to the seats available, live total,
+    server errors shown.
+F5  The Book button is disabled when sold out or started, including when
+    the start time passes while the page is open.
+F6  Cancel is offered only where cancellation is possible, with
+    confirmation.
+F7  Admin can add, edit and delete events (with a warning that bookings
+    will be cancelled) and add seats.
+F8  Every data view has loading, empty and error states.
+F9  Responsive at 360, 768 and 1280 px; keyboard usable with visible
+    focus; labelled fields; readable contrast; "Few seats left" and
+    "Sold out" shown in text as well as colour.
+
+
+9. QUALITY AND DELIVERY
+-----------------------
+Q1  TypeScript (strict) on backend and frontend; ESLint and Prettier.
+Q2  Backend tests run against a real PostgreSQL test database.
+    Coverage at least 90% on backend services and 80% overall.
+Q3  Frontend behaviour tests (React Testing Library, mocked API).
+Q4  An end-to-end test: admin creates an event; a user registers, books
+    and cancels.
+Q5  Seed data with varied categories, one sold-out event and one nearly
+    sold out.
+Q6  CI runs lint, type checks, tests and builds on every push.
+Q7  README covers setup from a fresh clone, environment variables, demo
+    logins, the API, design decisions, screenshots, a link to the test
+    report, and a "My AI Usage" section written by the developer.
+Q8  No secrets are committed; only .env.example.
