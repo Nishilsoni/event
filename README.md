@@ -37,7 +37,7 @@ The database listens on port 5433 so it does not clash with a local PostgreSQL o
 
 Use `npm ci`, not `npm install`, for a fresh clone. npm 11 has a bug ([npm/cli#4828](https://github.com/npm/cli/issues/4828)) where `npm install` can rewrite the lockfile without the platform-specific binaries the test runner needs. After changing dependencies, regenerate the lockfile from scratch: delete `node_modules` and `package-lock.json`, then run `npm install`.
 
-Tests need the database running. Integration tests use `ticketing_test`, which is migrated automatically before each run and emptied before each test.
+Tests need the database running. Integration tests use `ticketing_test`, which is migrated automatically before each run and emptied before each test. Only one test run can use it at a time: a second run started meanwhile stops with a message instead of wiping the first run's data.
 
 ## Backend scripts
 
