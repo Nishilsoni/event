@@ -10,8 +10,9 @@ The build follows [docs/PLAN.md](docs/PLAN.md) one phase at a time.
 |---|---|---|
 | 0 | Setup: backend scaffold, health check, config, Docker Compose, CI | Done |
 | 1 | Auth: register, login, JWT, admin guard, admin seed | Done |
-| 2 | Events | Next |
-| 3–7 | Bookings, frontend, design, delivery, review | Not started |
+| 2 | Events: create, list, search, update, soft delete, add seats | Done |
+| 3 | Bookings | Next |
+| 4–7 | Frontend, design, delivery, review | Not started |
 
 ## Prerequisites
 
@@ -84,10 +85,42 @@ All errors use one shape:
 | `GET /api/health` | public | 200 | |
 | `POST /api/auth/register` | public | 201 `{ user }` | 400, 409 `EMAIL_TAKEN` |
 | `POST /api/auth/login` | public | 200 `{ token, user }` | 400, 401 `INVALID_CREDENTIALS` |
+| `POST /api/events` | admin | 201 `{ event }` | 400, 401, 403, 409 `CODE_TAKEN` |
+| `GET /api/events` | user | 200 `{ events }`, soonest first | 401 |
+| `GET /api/events/search` | user | 200 `{ events }`, soonest first | 400, 401 |
+| `PUT /api/events/:id` | admin | 200 `{ event }` | 400, 401, 403, 404 `EVENT_NOT_FOUND`, 409 `EVENT_STARTED` or `CODE_TAKEN` |
+| `DELETE /api/events/:id` | admin | 204 | 401, 403, 404 `EVENT_NOT_FOUND` |
+| `POST /api/events/:id/add-seats` | admin | 200 `{ event }` | 400, 401, 403, 404 `EVENT_NOT_FOUND`, 409 `EVENT_STARTED` or `SEAT_LIMIT_EXCEEDED` |
 
 - **Register** takes `{ name, email, password }` and nothing else, so a `role` field is rejected. The email is trimmed and lower-cased. The password must be 8 characters to 72 bytes, bcrypt's limit.
 - **Login** returns an HS256 JWT. Send it as `Authorization: Bearer <token>`. A missing token gives `401 UNAUTHENTICATED`, a bad one `401 INVALID_TOKEN`, an expired one `401 TOKEN_EXPIRED`, and a non-admin on an admin route `403 FORBIDDEN`.
 - An unknown email and a wrong password give the same 401. For an unknown email the server still runs a bcrypt comparison, so response time does not reveal which emails are registered.
+
+### Events
+
+Every event endpoint needs a token; creating, editing, deleting and adding seats also need the admin role. A create body looks like this:
+
+```json
+{
+  "code": "ROCK1",
+  "name": "Rock Night",
+  "venue": "Arena Mumbai",
+  "category": "CONCERT",
+  "startsAt": "2030-02-14T19:30:00+05:30",
+  "ticketPrice": 1499.5,
+  "seatsAvailable": 200
+}
+```
+
+- **Fields.** `code` is 3–20 letters, digits, hyphens or underscores, and is trimmed and upper-cased. `name` and `venue` are 1–200 characters. `category` is one of `CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`, `OTHER`. `startsAt` must include a time zone offset (or `Z`) and be in the future. `ticketPrice` is a JSON number from 0 to 99,999,999.99 with at most 2 decimals. `seatsAvailable` is a whole number from 0 to 1,000,000. Unknown fields are rejected, and every invalid field is listed in `details` at once.
+- **Responses** return the event with `id`, `createdAt` and `updatedAt` added, times in UTC (`"2030-02-14T14:00:00.000Z"`), and `ticketPrice` as a two-decimal string (`"1499.50"`) so that no client reads money into a float.
+- **Search** takes query parameters: `name` and `venue` (any part, any case), `category`, `from` and `to` (ISO 8601 with offset), and `minPrice` and `maxPrice` (for example `499.99`). Ranges include their ends, and filters combine with AND, for example `/api/events/search?name=rock&category=CONCERT&maxPrice=2000`. Blank parameters are ignored. Unknown or repeated ones give 400, and so do reversed ranges.
+- **Update** (`PUT`) takes the create body without `seatsAvailable` and replaces every field, so send them all. An event keeps its own code without conflict.
+- **Delete** is a soft delete. The event disappears from list and search, but its row and its code stay, so the code cannot be reused.
+- **Add seats** takes `{ "seats": n }`, a whole number from 1 to 1,000,000. The event's total may not go past 1,000,000.
+- **Ids.** An id that is not a UUID gives the same 404 as an unknown one.
+
+Update, delete and add-seats each check their conditions (not deleted, not started, under the seat limit) in the same SQL statement that writes. If nothing changed, the server reads the event again to choose between 404 and 409. Simultaneous requests therefore never act on a stale read. Duplicate codes are caught by the database's unique index, so two simultaneous creates cannot both take a code.
 
 ## Design decisions
 
@@ -107,6 +140,27 @@ These decisions cover points the requirements leave open.
 | Deleting an event with bookings | Soft delete. If the event has not started, its confirmed bookings are cancelled in the same transaction. History stays visible. The event code stays reserved. |
 | Same user booking twice | Allowed; each is a separate booking. |
 | Cancelling someone else's booking | `403`, admins included. |
+
+### Decided during the build
+
+These points were open in the plan and were decided while building.
+
+| Question | Decision |
+|---|---|
+| Does registering log the user in? | No. Register returns the user (201), and the client then logs in. |
+| Token lifetime | 1 hour by default (`JWT_EXPIRES_IN_SECONDS`). There is no refresh token, so the user logs in again. |
+| Password length | 8 characters to 72 bytes. bcrypt ignores anything past 72 bytes, so a longer password is rejected rather than silently cut. |
+| Seeding an email that already exists | The account becomes an admin and its name and password are reset to the `ADMIN_*` values. Running the seed twice is safe. |
+| Event code format | 3–20 of `A–Z`, `0–9`, `-` and `_`, after trimming and upper-casing. |
+| Price format | A JSON number in requests, whose decimal text is stored as is without float arithmetic. A two-decimal string in responses. At most 99,999,999.99, the most `Decimal(10,2)` holds. |
+| Seat limit | 0 to 1,000,000 seats available per event, including after add-seats (`409 SEAT_LIMIT_EXCEEDED`). This keeps seat arithmetic far from integer overflow. |
+| Times without a time zone | Rejected. `2030-02-14T19:30:00` is ambiguous, so `startsAt`, `from` and `to` need an offset or `Z`. |
+| Unknown fields and parameters | Rejected with 400 everywhere, so a typo is never silently ignored. |
+| Blank search parameters | Ignored, because a cleared form field sends them as empty strings. |
+| `%` and `_` in search text | Matched as plain characters, not wildcards. |
+| Events starting at the same time | Ordered by code, so the order is stable. |
+| Deleting an event that has started | Allowed, since the plan lists no 409 for delete. It leaves listings and its history stays. |
+| Pagination | None yet; list and search return every match. |
 
 ### Tooling notes
 
