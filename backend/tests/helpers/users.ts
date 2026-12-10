@@ -17,6 +17,14 @@ export async function registerAndLogin(
   return { id: registered.body.user.id, token: loggedIn.body.token };
 }
 
+/** Logs in again, e.g. after the test clock moved past the old token's expiry. */
+export async function login(app: Express, user: { email: string; password: string } = asha) {
+  const response = await request(app)
+    .post('/api/auth/login')
+    .send({ email: user.email, password: user.password });
+  return response.body.token as string;
+}
+
 export const admin = { name: 'Ada Admin', email: 'admin@example.com', password: 'admin-password' };
 
 /** Inserts an ADMIN directly (registration can never create one), then logs in through the API. */

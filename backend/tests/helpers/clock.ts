@@ -12,6 +12,10 @@ export class FakeClock implements Clock {
     return new Date(this.current);
   }
 
+  set(date: Date): void {
+    this.current = new Date(date);
+  }
+
   advanceSeconds(seconds: number): void {
     this.current = new Date(this.current.getTime() + seconds * 1000);
   }
