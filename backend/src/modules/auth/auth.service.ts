@@ -1,4 +1,5 @@
 import type { User } from '../../generated/prisma/client.js';
+import { UnauthorizedError } from '../../shared/errors.js';
 import type { PasswordHasher } from './password.js';
 import type { TokenService } from './token.service.js';
 import type { UserRepository } from './user.repository.js';
@@ -28,6 +29,11 @@ export function createAuthService(deps: {
   tokens: TokenService;
 }): AuthService {
   const { users, hasher, tokens } = deps;
+
+  // Checked when the email is unknown, so that failure costs a bcrypt comparison like a wrong password.
+  let decoyHash: Promise<string> | undefined;
+  const getDecoyHash = () => (decoyHash ??= hasher.hash('decoy password, never a real one'));
+
   return {
     async register({ name, email, password }) {
       const passwordHash = await hasher.hash(password);
@@ -36,8 +42,10 @@ export function createAuthService(deps: {
 
     async login({ email, password }) {
       const user = await users.findByEmail(email);
-      if (!user || !(await hasher.verify(password, user.passwordHash))) {
-        throw new Error('Invalid credentials');
+      const matches = await hasher.verify(password, user?.passwordHash ?? (await getDecoyHash()));
+      if (!user || !matches) {
+        // One message for both cases, so the response does not reveal which emails exist.
+        throw new UnauthorizedError('INVALID_CREDENTIALS', 'Invalid email or password.');
       }
       const token = await tokens.sign({ userId: user.id, role: user.role });
       return { token, user: toPublicUser(user) };
