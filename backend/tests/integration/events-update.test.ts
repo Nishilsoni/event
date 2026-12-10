@@ -134,6 +134,30 @@ describe('PUT /api/events/:id', () => {
     );
   });
 
+  it('lets an event keep its own code', async () => {
+    const response = await put(eventId, changes({ code: 'rock1' }));
+
+    expect(response.status).toBe(200);
+    expect(response.body.event.code).toBe('ROCK1');
+  });
+
+  it.each([
+    ['another upcoming event', {}],
+    ['a deleted event, since codes stay reserved', { deletedAt: at('2030-01-10T00:00:00Z') }],
+  ])('refuses a code held by %s with 409', async (_label, overrides) => {
+    await insertEvent(prisma, { code: 'TAKEN1', ...overrides });
+
+    const response = await put(eventId, changes({ code: 'taken1' }));
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toEqual({
+      code: 'CODE_TAKEN',
+      message: 'An event with this code already exists.',
+      details: [],
+    });
+    expect((await prisma.event.findUnique({ where: { id: eventId } }))?.code).toBe('ROCK1');
+  });
+
   it('refuses a USER with 403', async () => {
     const response = await put(eventId, changes(), userToken);
 
